@@ -1,5 +1,7 @@
 # Scriber's own quote model: runbook for Clara
 
+> **Update:** the in-app runtime for this model (the `localLlm*` files, the Mood chat button and the on-device download) was removed, and the model is not shipped. This document and the training data tooling are kept as training notes; references below to the removed files are historical.
+
 **Status: not done.** Nothing has been trained. The notebook and scripts below were written but have **not** been run on Colab by anyone. The button "Use my own model" is **hidden** in the app (`LOCAL_MODEL_ENABLED = false`) and stays hidden until the model you train passes the checks in this document. The built-in writer, the closed quote library and (optionally) Gemini keep working exactly as before.
 
 ## Why we are doing this

@@ -10,7 +10,8 @@ A quote studio and personal manifestation writing app built with React, TypeScri
 
 ## Features
 
-- Five main tabs: Studio, Explore, Manifest, Saved, and Profile.
+- Six main tabs: Studio, Explore, Manifest, Mood, Saved, and Profile.
+- Full documentation: [docs/DOCUMENTATION.md](docs/DOCUMENTATION.md); design document: [docs/SDD.md](docs/SDD.md).
 - Studio separates Write, Design, and Share; Explore groups discovery and daily affirmations. Theme and account settings are in Profile.
 - Curated inspiration, personalized AI quotes, and a quote studio.
 - Manifestation writing, saved quotes, bookmarks, and personal themes.
