@@ -1,5 +1,5 @@
-import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { Bookmark, Check, Cpu, Feather, PenLine, RotateCcw, Send, Sparkles } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { Bookmark, Check, Feather, PenLine, RotateCcw, Send, Sparkles } from 'lucide-react';
 import { ThemeConfig } from '../lib/themeStyles';
 import { NEO_CSS, neoPalette, quoteSurfaces, type NeoSurface } from '../lib/neoStyles';
 import { CLOSED_QUOTES } from '../lib/closedQuotes';
@@ -9,8 +9,6 @@ import { loadKept, loadMoodProfile, newerProfile, pullMoodProfile, pushMoodProfi
 import { generateOpenQuote } from '../lib/aiClient';
 import { composeWithTone, type ComposeTone } from '../lib/quoteComposer';
 import { CRISIS_MESSAGE, detectCrisis } from '../lib/safety';
-import { cancelDownload, declineDownload, generateLocal, getLlmState, initLocalLlm, LOCAL_MODEL_ENABLED, isModelInstalled, offerDownload, removeLocalModel, startLocalModel, subscribeLlm } from '../lib/localLlm';
-import { LOCAL_MODEL, writeWithModel } from '../lib/localLlmPrompt';
 import { INTENTS, MOODS, type Intent, type Mood, type MoodProfile, type MoodSignalAction, type QuoteLength } from '../types/moodChat';
 
 interface MoodChatProps { themeConfig: ThemeConfig; darkMode: boolean; userId: string | null }
@@ -25,7 +23,7 @@ const ACTIONS: { id: Adjustment; label: string }[] = [
 ];
 const cap = (word: string) => word[0].toUpperCase() + word.slice(1);
 
-interface Shown { key: string; text: string; closedId?: string; openingId?: string; kind: 'closed' | 'built' | 'open' | 'care' | 'local' }
+interface Shown { key: string; text: string; closedId?: string; openingId?: string; kind: 'closed' | 'built' | 'open' | 'care' }
 interface Search { intent: Intent; length?: QuoteLength }
 
 export const MoodChat: React.FC<MoodChatProps> = ({ themeConfig, darkMode, userId }) => {
@@ -45,12 +43,6 @@ export const MoodChat: React.FC<MoodChatProps> = ({ themeConfig, darkMode, userI
   const [openBusy, setOpenBusy] = useState(false);
   const [openError, setOpenError] = useState('');
   const [openWords, setOpenWords] = useState('');
-  const [local, setLocal] = useState<Shown | null>(null);
-  const [localBusy, setLocalBusy] = useState(false);
-  const [localSeen, setLocalSeen] = useState<string[]>([]);
-  const [localNote, setLocalNote] = useState('');
-  const llm = useSyncExternalStore(subscribeLlm, getLlmState);
-  const modelInstalled = useSyncExternalStore(subscribeLlm, isModelInstalled);
   const [resolved, setResolved] = useState<Record<string, MoodSignalAction>>({});
   const [profile, setProfile] = useState<MoodProfile>(() => loadMoodProfile(userId));
   const [kept, setKept] = useState<KeptWords[]>(() => loadKept(userId));
@@ -61,7 +53,6 @@ export const MoodChat: React.FC<MoodChatProps> = ({ themeConfig, darkMode, userI
   const fill = (surface: NeoSurface): React.CSSProperties => ({ backgroundColor: surface.bg, color: surface.fg });
 
   useEffect(() => { profileRef.current = profile; }, [profile]);
-  useEffect(() => { if (LOCAL_MODEL_ENABLED) void initLocalLlm(); }, []);
   useEffect(() => {
     if (!userId) return;
     let alive = true;
@@ -72,7 +63,7 @@ export const MoodChat: React.FC<MoodChatProps> = ({ themeConfig, darkMode, userI
     });
     return () => { alive = false; };
   }, [userId]);
-  useEffect(() => { endRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'end' }); }, [closed, built, open, local, intent, mood, openError]);
+  useEffect(() => { endRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'end' }); }, [closed, built, open, intent, mood, openError]);
 
   const record = (action: MoodSignalAction, shown: Shown) => {
     if (!mood) return;
@@ -156,44 +147,9 @@ export const MoodChat: React.FC<MoodChatProps> = ({ themeConfig, darkMode, userI
     if (open && !resolved[open.key]) record('skipped', open);
     void requestOpen(action === 'another' ? 'default' : action);
   };
-  // Optional: the person's own model, running on this device. Crisis words never reach it; any failure falls back to the built-in writer.
-  const writeLocal = async (tone: ComposeTone = 'default') => {
-    const words = openWords.trim();
-    if (!words || !mood || localBusy) return;
-    if (detectCrisis(words)) { writeBuilt(); setLocal(null); return; }
-    setLocalBusy(true); setOpenError(''); setLocalNote('');
-    try {
-      if (llm.kind !== 'ready') {
-        await startLocalModel();
-        if (getLlmState().kind !== 'ready') return;
-      }
-      const base = built && built.kind === 'built' ? builtSearch : search;
-      const result = await writeWithModel({ text: words, mood, intent: base.intent, length: base.length, tone, profile: profileRef.current, seenIds: localSeen, avoidOpenings: builtOpenings }, generateLocal);
-      if (result.source === 'care') { setBuilt({ key: `care-${Date.now()}`, text: result.text, kind: 'care' }); setLocal(null); return; }
-      if (result.source === 'model') {
-        if (result.nearestId) setLocalSeen([...localSeen, result.nearestId]);
-        setLocal({ key: `local-${Date.now()}`, text: result.text, closedId: result.nearestId, kind: 'local' });
-        return;
-      }
-      setLocal(null); setLocalNote('Used the built-in writer this time.');
-      const composed = result.composed;
-      if (!composed || composed.source === 'care') { setOpenError('I could not find words for that just now.'); return; }
-      setBuiltSearch(composed.search);
-      setBuiltSeen([...builtSeen, composed.closedId]);
-      if (composed.openingId) setBuiltOpenings([...builtOpenings, composed.openingId]);
-      setBuilt({ key: `built-${builtSeen.length}-${Date.now()}`, text: composed.text, closedId: composed.closedId, openingId: composed.openingId, kind: 'built' });
-    } finally {
-      setLocalBusy(false);
-    }
-  };
-  const adjustLocal = (action: Adjustment) => {
-    if (local && !resolved[local.key]) record('skipped', local);
-    void writeLocal(action);
-  };
-  const localButtonClick = () => { if (modelInstalled || llm.kind === 'ready') void writeLocal(); else offerDownload(); };
   const restart = () => {
     setMood(null); setIntent(null); setUserText(''); setDraft(''); setNeedMoodChip(false); setSeen([]);
-    setClosed(null); setBuilt(null); setBuiltSeen([]); setBuiltOpenings([]); setOpen(null); setOpenError(''); setOpenWords(''); setResolved({}); setLocal(null); setLocalSeen([]); setLocalNote('');
+    setClosed(null); setBuilt(null); setBuiltSeen([]); setBuiltOpenings([]); setOpen(null); setOpenError(''); setOpenWords(''); setResolved({});
   };
 
   const bot = (children: React.ReactNode) => (
@@ -206,8 +162,8 @@ export const MoodChat: React.FC<MoodChatProps> = ({ themeConfig, darkMode, userI
   );
   const moodChips = (label: string) => <div className="flex flex-wrap gap-2" role="group" aria-label={label}>{MOODS.map((m) => chip(cap(m), () => chooseMood(m), pal.mood[m]))}</div>;
   const quoteCard = (shown: Shown, onAdjust: (action: Adjustment) => void, label: string) => {
-    const cardColor = shown.kind === 'open' || shown.kind === 'local' ? quote.ai : shown.kind === 'built' ? quote.built : mood ? pal.moodSoft[mood] : pal.closed;
-    const Icon = shown.kind === 'open' ? Sparkles : shown.kind === 'local' ? Cpu : shown.kind === 'built' ? PenLine : Feather;
+    const cardColor = shown.kind === 'open' ? quote.ai : shown.kind === 'built' ? quote.built : mood ? pal.moodSoft[mood] : pal.closed;
+    const Icon = shown.kind === 'open' ? Sparkles : shown.kind === 'built' ? PenLine : Feather;
     const stickerColor = shown.kind === 'closed' ? pal.warmToCool[3] : shown.kind === 'built' ? pal.warmToCool[1] : pal.warmToCool[4];
     return (
     <figure className={`neo-box neo-card max-w-[92%] p-4 sm:p-5 ${shown.kind === 'open' ? 'neo-tilt-r' : 'neo-tilt-l'}`} style={fill(cardColor)}>
@@ -218,7 +174,7 @@ export const MoodChat: React.FC<MoodChatProps> = ({ themeConfig, darkMode, userI
       <blockquote className="font-display text-[15px] sm:text-base font-semibold leading-snug">{shown.text}</blockquote>
       <div className="mt-4 flex flex-wrap gap-2" role="group" aria-label={`Adjust: ${label}`}>
         {ACTIONS.map(({ id, label: actionLabel }, index) => (
-          <button key={id} type="button" onClick={() => onAdjust(id)} disabled={(shown.kind === 'open' && openBusy) || (shown.kind === 'local' && localBusy)}
+          <button key={id} type="button" onClick={() => onAdjust(id)} disabled={shown.kind === 'open' && openBusy}
             className="neo-btn px-3.5 text-xs" style={fill(pal.action[index])}>{actionLabel}</button>
         ))}
         <button type="button" onClick={() => keep(shown)} disabled={Boolean(resolved[shown.key])}
@@ -278,47 +234,13 @@ export const MoodChat: React.FC<MoodChatProps> = ({ themeConfig, darkMode, userI
                 className="neo-btn inline-flex items-center gap-1.5 px-4 text-[13px]" style={fill(quote.ai)}>
                 <Sparkles size={15} />{openBusy ? 'Asking the AI...' : 'Try an AI-written one'}
               </button>
-              {LOCAL_MODEL_ENABLED && llm.kind !== 'unsupported' && llm.kind !== 'downloading' && llm.kind !== 'consent' && (
-                <button type="button" onClick={localButtonClick} disabled={!openWords.trim() || localBusy}
-                  className="neo-btn inline-flex items-center gap-1.5 px-4 text-[13px]" style={fill(pal.selected)}>
-                  <Cpu size={15} />{localBusy ? (llm.kind === 'ready' ? 'Writing...' : 'Getting ready...') : modelInstalled || llm.kind === 'ready' ? 'Write with my own model' : 'Use my own model'}
-                </button>
-              )}
             </div>
-            {LOCAL_MODEL_ENABLED && llm.kind === 'consent' && (
-              <div className="mt-3 p-3 text-[13px] font-medium" style={{ ...fill(pal.built), border: '3px solid var(--neo-ink)' }}>
-                <p>This downloads a small model once (~{LOCAL_MODEL.approxMb} MB) to this device. It runs offline after that. You can remove it any time.</p>
-                <div className="mt-2 flex flex-wrap gap-2">
-                  <button type="button" onClick={() => void startLocalModel()} className="neo-btn px-4 text-[13px]" style={fill(pal.user)}>Download</button>
-                  <button type="button" onClick={declineDownload} className="neo-btn px-4 text-[13px]" style={fill(pal.chipOff)}>Not now</button>
-                </div>
-              </div>
-            )}
-            {LOCAL_MODEL_ENABLED && llm.kind === 'downloading' && (
-              <div className="mt-3 p-3 text-[13px] font-medium" style={{ ...fill(pal.built), border: '3px solid var(--neo-ink)' }}>
-                <p>{llm.percent > 0 ? `Downloading the model: ${llm.percent}%` : 'Getting the model ready...'}</p>
-                <div role="progressbar" aria-label="Model download" aria-valuemin={0} aria-valuemax={100} aria-valuenow={llm.percent} className="mt-2 h-3 w-full overflow-hidden" style={{ border: '3px solid var(--neo-ink)', backgroundColor: pal.bot.bg }}>
-                  <div className="h-full" style={{ width: `${llm.percent}%`, backgroundColor: pal.selected.bg }} />
-                </div>
-                <button type="button" onClick={cancelDownload} className="neo-btn mt-2 px-4 text-[13px]" style={fill(pal.chipOff)}>Cancel</button>
-              </div>
-            )}
-            {LOCAL_MODEL_ENABLED && (modelInstalled || llm.kind === 'ready') && (
-              <p className="mt-2 text-[11px] font-semibold">
-                Your own model lives on this device.{' '}
-                <button type="button" onClick={() => void removeLocalModel()} className="underline font-extrabold">Remove model from this device</button>
-              </p>
-            )}
-            {LOCAL_MODEL_ENABLED && llm.kind === 'unsupported' && <p className="mt-2 text-[11px] font-semibold">{llm.reason} The built-in writer works everywhere.</p>}
           </div>
         </>}
         {built?.kind === 'built' && quoteCard(built, adjustBuilt, 'Put together for your words')}
         {built?.kind === 'care' && <div role="status" className="neo-box max-w-[92%] p-4 text-base font-semibold leading-relaxed" style={{ ...fill(pal.care), borderStyle: 'dashed' }}>{built.text}</div>}
-        {localNote && built?.kind === 'built' && <p role="status" className="text-[11px] font-semibold">{localNote}</p>}
-        {LOCAL_MODEL_ENABLED && llm.kind === 'error' && <p role="alert" className="neo-box max-w-[92%] p-3 text-[13px] font-bold" style={fill(pal.error)}>{llm.message}</p>}
         {openError && <p role="alert" className="neo-box max-w-[92%] p-3 text-[13px] font-bold" style={fill(pal.error)}>{openError} {built?.kind === 'built' ? 'The quote above is still yours to keep.' : 'The collection quote above is still yours to keep.'}</p>}
         {open && quoteCard(open, adjustOpen, 'Written by AI for your words')}
-        {LOCAL_MODEL_ENABLED && local && quoteCard(local, adjustLocal, "Written by Scriber's own model for your words")}
         <div ref={endRef} />
       </div>
 
