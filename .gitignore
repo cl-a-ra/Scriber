@@ -7,3 +7,8 @@ coverage/
 .env*
 !.env.example
 exports/
+.vercel
+
+.vercel
+.env*
+/api/index.js
