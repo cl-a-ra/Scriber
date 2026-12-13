@@ -40,11 +40,21 @@ service cloud.firestore {
     function isValidPreferences(data) {
       return data is map &&
              data.keys().hasAll(['themeColor', 'fontChoice', 'darkMode', 'dailyNotificationEnabled', 'notificationTime']) &&
-             data.keys().hasOnly(['themeColor', 'fontChoice', 'darkMode', 'dailyNotificationEnabled', 'notificationTime']) &&
+             data.keys().hasOnly(['themeColor', 'fontChoice', 'darkMode', 'neoStyle', 'dailyNotificationEnabled', 'notificationTime']) &&
+             (!('neoStyle' in data) || data.neoStyle is bool) &&
              data.themeColor in ['lavender-pop', 'sunshine-club', 'ocean-daydream', 'earthy-sage', 'terracotta-ochre', 'reggae-gold', 'genz-matcha', 'deep-cocoa', 'desert-rose'] &&
              data.fontChoice in ['fraunces', 'syne', 'playfair', 'jakarta', 'mono', 'hand', 'reggae'] &&
              data.darkMode is bool && data.dailyNotificationEnabled is bool &&
              data.notificationTime is string && data.notificationTime.matches('^([01][0-9]|2[0-3]):[0-5][0-9]$');
+    }
+
+    function isValidMoodProfile(data) {
+      return data.keys().hasOnly(['moods', 'intents', 'quotes', 'updatedAt']) &&
+             data.keys().hasAll(['moods', 'intents', 'quotes', 'updatedAt']) &&
+             data.moods is map && data.moods.size() <= 10 &&
+             data.intents is map && data.intents.size() <= 3 &&
+             data.quotes is map && data.quotes.size() <= 300 &&
+             data.updatedAt is string && data.updatedAt.size() <= 40;
     }
 
     function isValidManifestationDraft(data) {
@@ -113,6 +123,14 @@ service cloud.firestore {
         allow create, update: if isOwner(userId) && isValidManifestationDraft(incoming()) &&
                                incoming().keys().size() == 11 && incoming().id == entryId &&
                                incoming().createdAt is string && incoming().fulfilled is bool;
+      }
+
+      // Private mood-chat learning profile (aggregated counts only)
+      match /mood_profile/{docId} {
+        allow get: if isOwner(userId);
+        allow list: if false;
+        allow create, update: if isOwner(userId) && docId == 'current' && isValidMoodProfile(incoming());
+        allow delete: if isOwner(userId);
       }
 
       // Personal saved collection
