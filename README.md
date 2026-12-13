@@ -6,7 +6,7 @@ A quote studio and personal manifestation writing app built with React, TypeScri
 
 - Repository: [cl-a-ra/Scriber](https://github.com/cl-a-ra/Scriber)
 - Local app: [http://localhost:3010](http://localhost:3010) after starting the development server.
-- Hosted app: [https://scriber-2kre.onrender.com](https://scriber-2kre.onrender.com).
+- Live app: [https://scriber-theta.vercel.app](https://scriber-theta.vercel.app) (hosted on Vercel).
 
 ## Features
 
@@ -32,7 +32,7 @@ Do not overwrite an existing `.env`. Open [http://localhost:3010](http://localho
 
 Set `GEMINI_API_KEY` privately in `.env` to enable AI generation. Obtain a key from [Google AI Studio](https://aistudio.google.com/apikey). Without a key, AI endpoints return HTTP 503; curated quotes and offline templates remain available. Never commit `.env` or put the key in a `VITE_` variable, which would expose it to browsers.
 
-The repository tracks `bun.lock`; Render installs with `bun install --frozen-lockfile`. Use that command locally with Bun installed when you need the same locked dependency versions as deployment.
+The repository tracks `bun.lock`; the Vercel and Bun installs use `bun.lock`. Use that command locally with Bun installed when you need the same locked dependency versions as deployment.
 
 ## Configuration
 
@@ -42,12 +42,12 @@ See [.env.example](.env.example) for the full setup notes.
 | --- | --- |
 | `GEMINI_API_KEY` | Server-only credential for AI generation. |
 | `GEMINI_MODEL` | Explicit Gemini model selection; availability and quotas depend on the account. |
-| `PORT` | Production HTTP port; defaults to `3010`. Render supplies its own port. |
+| `PORT` | Production HTTP port; defaults to `3010`. Vercel runs the API as a serverless function and ignores it. |
 | `HOST` | Server bind address; defaults to `0.0.0.0`. |
-| `TRUST_PROXY_HOPS` | Verified reverse-proxy depth; use `0` locally. The Render blueprint sets `3`. |
+| `TRUST_PROXY_HOPS` | Verified reverse-proxy depth; use `0` locally. On Vercel set it to `1`. |
 | `VITE_USE_FIREBASE_EMULATORS` | Set to `true` for development against local Firebase emulators. Ignored in production. |
 
-Local configuration selects `gemini-3.8-flash`; the Render blueprint selects `gemini-3.1-flash-lite`. The server does not silently switch models.
+Local configuration selects `gemini-3.8-flash`; the Vercel project sets `gemini-3.1-flash-lite`. The server does not silently switch models.
 
 ## Firebase And Data
 
@@ -92,15 +92,14 @@ npm.cmd start
 
 The build creates frontend assets in `dist/` and the server bundle in `build/`. The production server serves both the app and `/api`; `npm.cmd run preview` serves only the static frontend and is not a full application server.
 
-To deploy on Render:
+To deploy on Vercel:
 
-1. Connect this GitHub repository using **New > Blueprint** and [render.yaml](render.yaml).
-2. Supply `GEMINI_API_KEY` privately when prompted. The blueprint uses a free Node web service.
-3. Wait for the build and `/api/health` health check to succeed.
-4. Copy the service's public URL from Render and authorize its hostname in Firebase Authentication.
-5. Open the app and verify Google sign-in and AI generation.
+1. Link the repo with `npx vercel link`; [vercel.json](vercel.json) builds the frontend and bundles [serverless/handler.ts](serverless/handler.ts) into the `/api` function.
+2. Set `GEMINI_API_KEY`, `GEMINI_MODEL` and `TRUST_PROXY_HOPS=1` as Vercel environment variables (never in git).
+3. Pushes to `main` deploy automatically once the Vercel GitHub app has access to this repository; otherwise run `npx vercel deploy --prod`.
+4. Authorize the deployed hostname in Firebase Authentication, then verify `/api/health`, Google sign-in and AI generation.
 
-The blueprint enables automatic deployment of commits on `main`. Render must be connected to GitHub for automatic deployment; services created from a public clone without that connection need manual deployment. Free services sleep after inactivity, so the first request may be slow or time out while the service wakes.
+The in-memory rate limit is counted per serverless instance, so it is approximate on Vercel.
 
 ## Project Layout
 
