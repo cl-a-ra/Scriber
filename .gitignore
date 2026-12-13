@@ -11,4 +11,3 @@ exports/
 
 .vercel
 .env*
-/api/index.js
