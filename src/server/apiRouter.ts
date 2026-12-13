@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { rateLimit } from 'express-rate-limit';
-import { ContractError, parseManifestationRequest, parseQuoteRequest } from '../lib/aiContracts';
+import { ContractError, parseManifestationRequest, parseOpenQuoteRequest, parseQuoteRequest } from '../lib/aiContracts';
+import { CRISIS_MESSAGE, detectCrisis } from '../lib/safety';
 import { getCurrentSixHourTheme, DAILY_AFFIRMATIONS_BANK } from '../lib/cycleThemes';
 import { createAIService, type AIService } from './geminiService';
 import { ApiError } from './apiError';
@@ -18,16 +19,36 @@ export function createApiRouter({ ai = createAIService(), generationLimit = 10 }
     message: { error: 'Too many generation requests. Please wait before trying again.', code: 'RATE_LIMITED' },
     skipSuccessfulRequests: false,
   });
+  const openQuoteLimiter = rateLimit({
+    windowMs: 10 * 60 * 1000, limit: generationLimit,
+    standardHeaders: 'draft-8', legacyHeaders: false,
+    message: { error: 'Too many requests. Please wait a few minutes before asking for another quote.', code: 'RATE_LIMITED' },
+  });
   router.get('/health', (_req, res) => {
     res.json({ status: 'ok', service: 'scriber-api', aiConfigured: ai.isConfigured() });
   });
   router.post(['/generate-quote', '/generate-manifestation'], limiter, async (req, res, next) => {
     try {
       if (!req.is('application/json')) throw new ApiError(415, 'UNSUPPORTED_MEDIA_TYPE', 'Send requests as application/json.');
-      const result = req.path === '/generate-quote'
-        ? await ai.generateQuote(parseQuoteRequest(req.body))
-        : await ai.generateManifestation(parseManifestationRequest(req.body));
+      if (req.path === '/generate-quote') {
+        const quoteRequest = parseQuoteRequest(req.body);
+        // Self-harm words in the first box get a caring message and never reach the model.
+        if (detectCrisis(quoteRequest.userInput)) throw new ApiError(422, 'CRISIS_CARE', CRISIS_MESSAGE);
+        res.json(await ai.generateQuote(quoteRequest));
+        return;
+      }
+      const result = await ai.generateManifestation(parseManifestationRequest(req.body));
       res.json(result);
+    } catch (error) {
+      next(error instanceof ContractError ? new ApiError(400, 'INVALID_REQUEST', error.message) : error);
+    }
+  });
+  router.post('/open-quote', openQuoteLimiter, async (req, res, next) => {
+    try {
+      if (!req.is('application/json')) throw new ApiError(415, 'UNSUPPORTED_MEDIA_TYPE', 'Send requests as application/json.');
+      const parsed = parseOpenQuoteRequest(req.body);
+      // Self-harm words get a caring message and are never sent to the model.
+      res.json(detectCrisis(parsed.text) ? { text: CRISIS_MESSAGE } : await ai.generateOpenQuote(parsed));
     } catch (error) {
       next(error instanceof ContractError ? new ApiError(400, 'INVALID_REQUEST', error.message) : error);
     }

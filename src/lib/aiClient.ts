@@ -1,4 +1,5 @@
-import { ContractError, GeneratedQuoteResult, parseGeneratedManifestation, parseGeneratedQuote, QuoteGenerationRequest } from './aiContracts';
+import type { OpenQuoteRequest, OpenQuoteResult } from '../types/moodChat';
+import { ContractError, GeneratedQuoteResult, parseGeneratedManifestation, parseGeneratedQuote, parseOpenQuoteResult, QuoteGenerationRequest } from './aiContracts';
 import { GeneratedManifestationGuide, ManifestationGuideRequest } from '../types/manifestation';
 
 async function request<T>(endpoint: string, input: object, parse: (value: unknown) => T): Promise<T> {
@@ -44,4 +45,8 @@ export function generateQuote(input: QuoteGenerationRequest): Promise<GeneratedQ
 
 export function generateManifestationGuide(input: ManifestationGuideRequest): Promise<GeneratedManifestationGuide> {
   return request('/api/generate-manifestation', input, parseGeneratedManifestation);
+}
+
+export function generateOpenQuote(input: OpenQuoteRequest): Promise<OpenQuoteResult> {
+  return request('/api/open-quote', input, parseOpenQuoteResult);
 }

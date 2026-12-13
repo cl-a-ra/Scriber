@@ -1,5 +1,6 @@
 import { AestheticStyle, BackgroundStyle, FontChoice, QuoteCategory, QUOTE_CATEGORIES } from '../types/quote';
 import { GeneratedManifestationGuide, ManifestationGuideRequest, MANIFESTATION_FOCUSES, WRITING_METHODS } from '../types/manifestation';
+import { INTENTS, MOODS, type OpenQuoteRequest, type OpenQuoteResult } from '../types/moodChat';
 
 export const AI_FONTS: FontChoice[] = ['fraunces', 'syne', 'playfair', 'jakarta', 'mono', 'hand', 'reggae'];
 export const AI_BACKGROUNDS: BackgroundStyle[] = ['aurora-bloom', 'sunset-checker', 'celestial-night', 'citrus-garden', 'texture-linen', 'gradient-earth', 'gradient-terracotta', 'gradient-forest', 'gradient-matcha', 'minimal-solid'];
@@ -78,6 +79,25 @@ export function parseManifestationRequest(value: unknown): ManifestationGuideReq
     focus: choice(data.focus, MANIFESTATION_FOCUSES, 'Focus'),
     method: choice(data.method, WRITING_METHODS, 'Writing method'),
   };
+}
+
+export function parseOpenQuoteRequest(value: unknown): OpenQuoteRequest {
+  const data = object(value);
+  knownFields(data, ['text', 'mood', 'intent', 'tone']);
+  return {
+    text: text(data.text, 'Your words', 600),
+    ...(data.mood === undefined ? {} : { mood: choice(data.mood, MOODS, 'Mood') }),
+    ...(data.intent === undefined ? {} : { intent: choice(data.intent, INTENTS, 'Intent') }),
+    ...(data.tone === undefined ? {} : { tone: choice(data.tone, ['softer', 'stronger', 'shorter', 'default'] as const, 'Tone') }),
+  };
+}
+
+export function parseOpenQuoteResult(value: unknown): OpenQuoteResult {
+  const data = object(value);
+  const quoteText = text(data.text, 'Quote', 600);
+  const words = quoteText.split(/\s+/).length;
+  if (words < 6 || words > 60) throw new ContractError('An open quote must contain 6 to 60 words.');
+  return { text: quoteText };
 }
 
 export function parseGeneratedQuote(value: unknown): GeneratedQuoteResult {
