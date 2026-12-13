@@ -83,7 +83,7 @@ export const DailyAffirmationModal: React.FC<DailyAffirmationModalProps> = ({
             borderColor: darkMode ? themeConfig.borderDark : themeConfig.borderLight,
           }}
         >
-          <p className="font-display text-xl sm:text-2xl leading-relaxed italic text-stone-900 dark:text-stone-100">
+          <p className="font-display text-lg sm:text-xl  leading-relaxed italic text-stone-900 dark:text-stone-100">
             “{currentAffirmation.text}”
           </p>
         </div>

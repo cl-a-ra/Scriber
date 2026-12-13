@@ -49,7 +49,7 @@ import { SixHourTrendingBanner } from './components/SixHourTrendingBanner';
 import { QuoteCard } from './components/QuoteCard';
 import { PwaInstallBanner } from './components/PwaInstallBanner';
 import { generateQuote } from './lib/aiClient';
-import { WelcomeCard } from './components/WelcomeCard';
+import { NEO_APP_CSS, neoAppVars } from './lib/neoStyles';
 import { loadLocalProfile, saveLocalProfile } from './lib/profileStore';
 import { CloudSync, SyncStatus } from './lib/cloudSync';
 import { CloudMutation, validateMutation } from './lib/cloudContracts';
@@ -58,6 +58,7 @@ import { ManifestationState } from './types/manifestation';
 
 const QuoteStudio = lazy(() => import('./components/QuoteStudio').then((module) => ({ default: module.QuoteStudio })));
 const ManifestationBox = lazy(() => import('./components/ManifestationBox').then((module) => ({ default: module.ManifestationBox })));
+const MoodChat = lazy(() => import('./components/MoodChat').then((module) => ({ default: module.MoodChat })));
 const ProfileTab = lazy(() => import('./components/ProfileTab').then((module) => ({ default: module.ProfileTab })));
 const ThemeCustomizerModal = lazy(() => import('./components/ThemeCustomizerModal').then((module) => ({ default: module.ThemeCustomizerModal })));
 const FeedbackModal = lazy(() => import('./components/FeedbackModal').then((module) => ({ default: module.FeedbackModal })));
@@ -687,13 +688,15 @@ export default function App() {
 
   return (
     <div 
-      className="sanctuary-shell min-h-dvh transition-colors duration-200 flex flex-col font-body"
+      className={`sanctuary-shell min-h-dvh transition-colors duration-200 flex flex-col font-body${preferences.neoStyle ? ' neo-app' : ''}`}
       style={{
+        ...(preferences.neoStyle ? neoAppVars(themeConfig, darkMode) : {}),
         backgroundColor: darkMode ? themeConfig.bgDark : themeConfig.bgLight,
         color: darkMode ? themeConfig.textDark : themeConfig.textLight,
         paddingBottom: 'calc(88px + env(safe-area-inset-bottom))',
       }}
     >
+      {preferences.neoStyle && <style>{NEO_APP_CSS}</style>}
       {/* PWA Install Banner */}
       <PwaInstallBanner themeConfig={themeConfig} darkMode={darkMode} />
       {usingFirebaseEmulators && <p role="status" className="px-4 py-2 text-xs bg-amber-100 text-amber-950 text-center">Local Firebase emulators: demo accounts and data only, not production cloud.</p>}
@@ -718,11 +721,23 @@ export default function App() {
       />
 
       {/* Main Content Area */}
-      <main aria-labelledby={`nav-tab-${activeTab}`} className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
+      <main aria-labelledby={`nav-tab-${activeTab === 'affirmations' ? 'explore' : activeTab}`} className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-6">
         {user && <p role="status" aria-live="polite" className="mb-4 text-xs text-stone-600 dark:text-stone-300">{syncLabel}</p>}
         {importNotice && <p role="status" className="mb-4 text-sm">{importNotice}</p>}
         {localProfile.error && <p role="alert" className="mb-4 rounded-xl border border-red-300 bg-red-50 p-3 text-sm text-red-800">{localProfile.error}</p>}
         {(accountError || cloudSyncError) && activeTab !== 'profile' && <p role="alert" className="mb-4 rounded-xl border border-red-300 bg-red-50 p-3 text-sm text-red-800">{accountError || cloudSyncError}</p>}
+        {(activeTab === 'explore' || activeTab === 'affirmations') && (
+          <nav aria-label="Explore views" className="grid grid-cols-2 max-w-md mb-5 border-b"
+            style={{ borderColor: darkMode ? themeConfig.borderDark : themeConfig.borderLight }}>
+            {([{ id: 'explore', label: 'Discover', icon: Compass }, { id: 'affirmations', label: 'Daily affirmations', icon: Sparkles }] as const).map(({ id, label, icon: Icon }) => (
+              <button key={id} type="button" onClick={() => setActiveTab(id)} aria-current={activeTab === id ? 'page' : undefined}
+                className="min-h-12 flex items-center justify-center gap-2 text-sm font-semibold border-b-2"
+                style={{ borderColor: activeTab === id ? themeConfig.primary : 'transparent' }}>
+                <Icon size={17} />{label}
+              </button>
+            ))}
+          </nav>
+        )}
         <Suspense fallback={<p role="status" className="p-6 text-sm">Opening your sanctuary...</p>}>
         {activeTab === 'profile' && <ProfileTab key={user?.uid || 'guest'} user={user} profile={localProfile.profile}
           onProfileSaved={(profile) => {
@@ -733,26 +748,16 @@ export default function App() {
           }}
           syncLabel={syncLabel} onSync={() => { void cloudRef.current?.sync(); }} onImportGuest={handleImportGuest}
           accountError={accountError || cloudSyncError} accountBusy={accountBusy || !authReady} onSignIn={handleSignIn} onSignOut={handleSignOut}
-          preferences={preferences} themeConfig={themeConfig} darkMode={darkMode} onToggleDarkMode={handleToggleDarkMode}
+          preferences={preferences} themeConfig={themeConfig} darkMode={darkMode} onToggleDarkMode={handleToggleDarkMode} onToggleNeoStyle={() => handleUpdatePreferences({ neoStyle: !preferences.neoStyle })}
           onOpenThemeSettings={() => setIsThemeModalOpen(true)} onOpenAffirmationSettings={() => setIsAffirmationModalOpen(true)}
           onNavigate={setActiveTab} savedCount={savedIds.length} likedCount={likedIds.length} />}
+        {activeTab === 'mood' && <MoodChat key={user?.uid || 'guest'} themeConfig={themeConfig} darkMode={darkMode} userId={user?.uid || null} />}
         {activeTab === 'manifest' && <ManifestationBox key={user?.uid || 'guest'} themeConfig={themeConfig} darkMode={darkMode}
           box={manifestation} onChangeBox={(box) => handleBoxChange(box, user?.uid || null)} persistenceError={manifestation.error || cloudSyncError} syncLabel={syncLabel} />}
         
         {/* TAB 1: STUDIO */}
         {activeTab === 'studio' && (
           <div className="space-y-8 animate-fade-in">
-            <WelcomeCard displayName={localProfile.profile.displayName} themeConfig={themeConfig} darkMode={darkMode} onNavigate={setActiveTab} />
-            {/* 6-Hour Trending Banner */}
-            <SixHourTrendingBanner
-              theme={trendingTheme}
-              countdown={countdownString}
-              onApplyTheme={handleApplyTrendingTheme}
-              onQuickGenerateWithTheme={handleQuickGenerateWithTrending}
-              themeConfig={themeConfig}
-              darkMode={darkMode}
-            />
-
             {/* Interactive Studio Workspace */}
             <Suspense fallback={<p role="status" className="p-6 text-sm">Opening your quote studio...</p>}>
             <QuoteStudio
@@ -787,7 +792,7 @@ export default function App() {
             {/* Header & Search Bar */}
             <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
               <div>
-                <h2 className="font-display text-2xl sm:text-3xl font-bold tracking-tight">
+                <h2 className="font-display text-xl sm:text-2xl  font-bold tracking-tight">
                   Inspiration Sanctuary
                 </h2>
                 <p className="text-xs sm:text-sm text-stone-500 dark:text-stone-400">
@@ -879,7 +884,7 @@ export default function App() {
           <div className="space-y-6 animate-fade-in">
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
               <div>
-                <h2 className="font-display text-2xl sm:text-3xl font-bold tracking-tight">
+                <h2 className="font-display text-xl sm:text-2xl  font-bold tracking-tight">
                   Your Personal Collection
                 </h2>
                 <p className="text-xs sm:text-sm text-stone-500 dark:text-stone-400">
@@ -955,7 +960,7 @@ export default function App() {
                 <Sparkles className="w-3.5 h-3.5" />
                 A Moment for You
               </span>
-              <h2 className="font-display text-3xl sm:text-4xl font-bold tracking-tight mb-2">
+              <h2 className="font-display text-xl sm:text-2xl  font-bold tracking-tight mb-2">
                 Sacred Daily Affirmations
               </h2>
               <p className="text-sm text-stone-500 dark:text-stone-400">
@@ -1061,31 +1066,6 @@ export default function App() {
 
         </Suspense>
       </main>
-
-      {/* Footer */}
-      <footer 
-        className="mt-12 py-8 border-t text-center text-xs text-stone-500 dark:text-stone-400"
-        style={{
-          borderColor: darkMode ? themeConfig.borderDark : themeConfig.borderLight,
-          backgroundColor: darkMode ? `${themeConfig.bgDark}80` : `${themeConfig.bgLight}80`,
-        }}
-      >
-        <div className="max-w-7xl mx-auto px-4 flex flex-col sm:flex-row items-center justify-between gap-3">
-          <div className="flex items-center gap-2">
-            <span className="font-display font-bold text-sm tracking-tight text-stone-800 dark:text-stone-200">
-              Scriber
-            </span>
-            <span>• Inspiration sanctuary. Words to keep. Dreams to grow.</span>
-          </div>
-          <div className="flex items-center gap-4 text-[11px] font-mono">
-            <span>PWA Offline-First</span>
-            <span>•</span>
-            <span>{isCloudSynced ? 'Cloud Connected' : 'Local Mode'}</span>
-            <span>•</span>
-            <span>6-Hour Cycles</span>
-          </div>
-        </div>
-      </footer>
 
       {/* Modals */}
       <Suspense fallback={<p role="status" className="fixed bottom-24 inset-x-4 rounded-xl p-3 bg-white text-stone-900 border z-50">Opening settings...</p>}>

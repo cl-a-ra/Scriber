@@ -9,8 +9,7 @@ import {
   Copy, 
   Check, 
   RefreshCw, 
-  Maximize2, 
-  Minimize2, 
+  Plus,
   Twitter, 
   MessageCircle, 
   Instagram, 
@@ -25,7 +24,7 @@ import confetti from 'canvas-confetti';
 import { QuoteItem, QuoteCategory, FontChoice, BackgroundStyle, LayoutStyle, QUOTE_CATEGORIES, AestheticStyle } from '../types/quote';
 import { ThemeConfig, FONT_CONFIGS, getBackgroundVisual, SANCTUARY_BACKGROUNDS } from '../lib/themeStyles';
 import { exportQuoteAsImage } from '../lib/canvasExporter';
-import { ResponsiveSheet } from './BottomSheet';
+import { screenFirstBox } from '../lib/safety';
 
 interface QuoteStudioProps {
   currentQuote: QuoteItem;
@@ -52,11 +51,16 @@ export const QuoteStudio: React.FC<QuoteStudioProps> = ({
 }) => {
   const [userInputPrompt, setUserInputPrompt] = useState('');
   const [topicError, setTopicError] = useState('');
+  const [careMessage, setCareMessage] = useState('');
   const topicInputRef = useRef<HTMLTextAreaElement>(null);
   const [activeCategory, setActiveCategory] = useState<QuoteCategory>(currentQuote.category || 'self-worth');
   const [activeVibe, setActiveVibe] = useState<AestheticStyle>('earthy-minimal');
-  const [isMinimalFocusMode, setIsMinimalFocusMode] = useState(false);
-  const [isControlsOpen, setIsControlsOpen] = useState(false);
+  const [studioTab, setStudioTab] = useState<'write' | 'design' | 'share'>('write');
+  const studioTabs = [
+    { id: 'write' as const, label: 'Write', icon: Type },
+    { id: 'design' as const, label: 'Design', icon: ImageIcon },
+    { id: 'share' as const, label: 'Share', icon: Share2 },
+  ];
   const [copiedText, setCopiedText] = useState(false);
   const [isExportingImage, setIsExportingImage] = useState(false);
   const [shareFeedback, setShareFeedback] = useState<string | null>(null);
@@ -180,12 +184,16 @@ export const QuoteStudio: React.FC<QuoteStudioProps> = ({
       return;
     }
     setTopicError('');
+    // Self-harm wording gets a caring message: no quote, nothing saved, no network call.
+    const care = screenFirstBox(topic);
+    setCareMessage(care ?? '');
+    if (care) return;
     const succeeded = await onGenerateAI({
       userInput: topic,
       category: activeCategory,
       aestheticStyle: activeVibe,
     });
-    if (succeeded) setIsControlsOpen(false);
+    if (succeeded) document.getElementById('quote-canvas-preview')?.scrollIntoView({ block: 'start' });
   };
 
   const handleSave = () => {
@@ -260,49 +268,51 @@ export const QuoteStudio: React.FC<QuoteStudioProps> = ({
   };
 
   return (
-    <div id="quote-studio-container" className="flex flex-col gap-6 scroll-mt-24">
+    <div id="quote-studio-container" className="flex flex-col gap-4 scroll-mt-24">
       
       {/* Top Bar with Minimal Focus Mode Toggle */}
       <div className="flex items-center justify-between">
         <div>
-          <h2 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-stone-900 dark:text-stone-100">
+          <h2 className="font-display text-xl sm:text-2xl font-bold text-stone-900 dark:text-stone-100">
             Quote Studio
           </h2>
-          <p className="text-xs sm:text-sm text-stone-500 dark:text-stone-400 font-body">
-            Your words, your mood. Create a quote card for any feeling, chapter, or possibility.
-          </p>
-          <p className="text-xs text-stone-500 dark:text-stone-400 mt-1">Generated quotes stay private. Sharing or exporting is always your choice.</p>
         </div>
-        <button
-          onClick={() => setIsMinimalFocusMode(!isMinimalFocusMode)}
-          className="hidden lg:flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-mono font-medium border transition-colors hover:bg-stone-100 dark:hover:bg-stone-800"
-          style={{
-            borderColor: darkMode ? themeConfig.borderDark : themeConfig.borderLight,
-            color: darkMode ? themeConfig.textDark : themeConfig.textLight,
-          }}
-          title={isMinimalFocusMode ? "Exit Minimalist Writing Mode" : "Enter Distraction-Free Scribe Mode"}
-        >
-          {isMinimalFocusMode ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
-          <span className="hidden sm:inline">
-            {isMinimalFocusMode ? "Show Controls" : "Minimal Focus"}
-          </span>
+        <button type="button" onClick={handleSave} aria-label={isSaved ? 'Remove from saved quotes' : 'Save quote'}
+          title={isSaved ? 'Remove from saved quotes' : 'Save quote'}
+          className="min-h-11 min-w-11 flex items-center justify-center rounded-lg border"
+          style={{ borderColor: darkMode ? themeConfig.borderDark : themeConfig.borderLight }}>
+          {isSaved ? <BookmarkCheck size={20} /> : <Bookmark size={20} />}
         </button>
       </div>
-      <button type="button" onClick={() => setIsControlsOpen(true)} aria-haspopup="dialog"
-        className="lg:hidden w-full flex items-center justify-center gap-2 rounded-2xl min-h-12 px-5 py-3 text-sm font-semibold text-white"
-        style={{ backgroundColor: themeConfig.primary }}>
-        <Sliders size={18} /> Create & Style a Quote
-      </button>
-      {generationError && !isControlsOpen && <p role="alert" className="lg:hidden rounded-xl border border-red-300 bg-red-50 p-3 text-sm text-red-800">{generationError}</p>}
+      <div role="tablist" aria-label="Quote studio" className="grid grid-cols-3 border-b"
+        style={{ borderColor: darkMode ? themeConfig.borderDark : themeConfig.borderLight }}>
+        {studioTabs.map(({ id, label, icon: Icon }, index) => (
+          <button key={id} type="button" role="tab" id={`studio-tab-${id}`} aria-selected={studioTab === id}
+            aria-controls="studio-panel" tabIndex={studioTab === id ? 0 : -1}
+            onClick={() => setStudioTab(id)}
+            onKeyDown={(event) => {
+              const nextIndex = event.key === 'ArrowRight' ? (index + 1) % studioTabs.length
+                : event.key === 'ArrowLeft' ? (index + studioTabs.length - 1) % studioTabs.length
+                : event.key === 'Home' ? 0 : event.key === 'End' ? studioTabs.length - 1 : -1;
+              if (nextIndex < 0) return;
+              event.preventDefault();
+              const nextTab = studioTabs[nextIndex].id;
+              setStudioTab(nextTab);
+              document.getElementById(`studio-tab-${nextTab}`)?.focus();
+            }}
+            className="min-h-12 flex items-center justify-center gap-2 border-b-2 text-sm font-semibold"
+            style={{ borderColor: studioTab === id ? themeConfig.primary : 'transparent',
+              color: studioTab === id ? (darkMode ? themeConfig.textDark : themeConfig.primary) : undefined }}>
+            <Icon size={17} />{label}
+          </button>
+        ))}
+      </div>
+      <div role="tabpanel" id="studio-panel" aria-labelledby={`studio-tab-${studioTab}`} tabIndex={0} className="space-y-5 min-w-0">
 
       {/* Signature Design Options Showcase Strip */}
-      <div 
+      {studioTab === 'design' && <div
         id="design-options-showcase"
-        className="order-3 lg:order-2 rounded-2xl p-4 sm:p-5 border shadow-xs transition-all"
-        style={{
-          backgroundColor: darkMode ? `${themeConfig.cardDark}` : '#fbf8f2',
-          borderColor: darkMode ? themeConfig.borderDark : '#e6dac7',
-        }}
+        className="space-y-3"
       >
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-3">
           <div className="flex items-center gap-2">
@@ -314,11 +324,8 @@ export const QuoteStudio: React.FC<QuoteStudioProps> = ({
             </span>
             <div>
               <h3 className="font-display text-sm sm:text-base font-bold text-stone-900 dark:text-stone-100">
-                Signature Design Styles & Archetypes
+                Presets
               </h3>
-              <p className="text-[11px] text-stone-500 dark:text-stone-400">
-                Click any design option to transform your typographic canvas instantly
-              </p>
             </div>
           </div>
           <span className="text-[10px] font-mono text-stone-400 uppercase tracking-widest hidden md:inline">
@@ -327,7 +334,7 @@ export const QuoteStudio: React.FC<QuoteStudioProps> = ({
         </div>
 
         {/* Presets Grid */}
-        <div className="grid grid-flow-col auto-cols-[140px] overflow-x-auto pb-2 lg:grid-flow-row lg:auto-cols-auto lg:grid-cols-6 gap-2.5">
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
           {designPresets.map((preset) => {
             const isActive = currentQuote.fontFamily === preset.fontFamily && currentQuote.backgroundStyle === preset.backgroundStyle;
             const fontClass = FONT_CONFIGS[preset.fontFamily]?.styleClass || 'font-display';
@@ -335,8 +342,7 @@ export const QuoteStudio: React.FC<QuoteStudioProps> = ({
             return (
               <div
                 key={preset.id}
-                onClick={() => handleApplyPreset(preset, false)}
-                className={`p-3 rounded-xl border text-left cursor-pointer transition-all hover:scale-[1.02] flex flex-col justify-between group ${
+                className={`p-3 rounded-lg border text-left transition-all flex flex-col justify-between group ${
                   isActive 
                     ? 'ring-2 shadow-xs' 
                     : 'hover:border-stone-400'
@@ -347,7 +353,8 @@ export const QuoteStudio: React.FC<QuoteStudioProps> = ({
                   boxShadow: isActive ? `0 0 0 1px ${themeConfig.primary}` : undefined,
                 }}
               >
-                <div>
+                <button type="button" aria-label={`Apply ${preset.name} design`} aria-pressed={isActive}
+                  onClick={() => handleApplyPreset(preset, false)} className="text-left min-h-20">
                   <div className="flex items-center justify-between mb-1.5">
                     <span 
                       className="w-3 h-3 rounded-full border border-white shadow-2xs"
@@ -370,7 +377,7 @@ export const QuoteStudio: React.FC<QuoteStudioProps> = ({
                   <p className="text-[10px] text-stone-500 dark:text-stone-400 mt-1 leading-snug line-clamp-2">
                     {preset.desc}
                   </p>
-                </div>
+                </button>
 
                 <div className="mt-2.5 pt-2 border-t border-stone-100 dark:border-stone-800 flex items-center justify-between">
                   <span className="text-[9px] font-mono text-stone-400">
@@ -391,15 +398,20 @@ export const QuoteStudio: React.FC<QuoteStudioProps> = ({
             );
           })}
         </div>
-      </div>
+      </div>}
 
       {/* Main Studio Grid */}
-      <div className="order-2 lg:order-3 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+      <div className={`grid grid-cols-1 ${studioTab === 'design' ? 'lg:grid-cols-12' : 'max-w-3xl mx-auto'} gap-5 items-start`}>
         
         {/* Left Side: Generative Controls & Customization (hidden in full minimal focus mode) */}
-        {!isMinimalFocusMode && (
-          <ResponsiveSheet isOpen={isControlsOpen} onClose={() => setIsControlsOpen(false)} title="Create & Style a Quote" themeConfig={themeConfig} darkMode={darkMode}>
+        {studioTab !== 'share' && (
+          <div className={`${studioTab === 'design' ? 'lg:col-span-5' : ''} min-w-0`}>
             <div id="studio-controls-panel" className="space-y-5">
+            {studioTab === 'write' && <details className="group border-y py-3" style={{ borderColor: darkMode ? themeConfig.borderDark : themeConfig.borderLight }}>
+            <summary className="min-h-11 cursor-pointer font-semibold text-sm flex items-center gap-2">
+              <Wand2 size={18} /> Generate with AI <Plus className="ml-auto group-open:rotate-45" size={18} />
+            </summary>
+            <div className="space-y-5 pt-4">
             <div>
               <label htmlFor="quote-topic" className="font-display text-lg font-bold block mb-2">
                 What would you like your quote to be about?
@@ -415,6 +427,7 @@ export const QuoteStudio: React.FC<QuoteStudioProps> = ({
                 onChange={(event) => {
                   setUserInputPrompt(event.target.value);
                   setTopicError('');
+                  setCareMessage('');
                 }}
                 placeholder="e.g. love that feels like home, embracing my natural hair, or finding courage to start over..."
                 rows={3}
@@ -429,6 +442,7 @@ export const QuoteStudio: React.FC<QuoteStudioProps> = ({
                 }}
               />
               {topicError && <p id="quote-topic-error" role="alert" className="mt-2 text-xs text-red-700 dark:text-red-300">{topicError}</p>}
+              {careMessage && <p role="status" className="mt-2 rounded-xl border border-stone-300 bg-stone-50 p-3 text-sm text-stone-800 dark:border-stone-600 dark:bg-stone-900/50 dark:text-stone-100">{careMessage}</p>}
               <div className="flex flex-wrap items-center gap-2 mt-3" role="group" aria-label="Quote topic ideas">
                 <span className="text-[11px] text-stone-500 dark:text-stone-300">Try:</span>
                 {['Love', 'Hair', 'Friendship', 'New beginnings'].map((topic) => (
@@ -520,8 +534,11 @@ export const QuoteStudio: React.FC<QuoteStudioProps> = ({
                 </>
               )}
             </button>
+            </div>
+            </details>}
 
             {/* 5. Typography Selection */}
+            {studioTab === 'design' && <>
             <div className="pt-2 border-t" style={{ borderColor: darkMode ? themeConfig.borderDark : themeConfig.borderLight }}>
               <label className="text-xs font-mono uppercase tracking-wider font-semibold text-stone-500 dark:text-stone-400 block mb-2">
                 Canvas Typography
@@ -575,18 +592,19 @@ export const QuoteStudio: React.FC<QuoteStudioProps> = ({
                 })}
               </div>
             </div>
+            </>}
 
             </div>
-          </ResponsiveSheet>
+          </div>
         )}
 
         {/* Right Side: Interactive Typography Canvas Card & Share Deck */}
-        <div className={`${isMinimalFocusMode ? 'lg:col-span-12 max-w-4xl mx-auto' : 'lg:col-span-7'} space-y-4`}>
+        <div className={`${studioTab === 'design' ? 'lg:col-span-7' : ''} ${studioTab === 'write' ? 'order-first' : ''} min-w-0 space-y-4`}>
           
           {/* Scribing Canvas Preview Container */}
           <div 
             id="quote-canvas-preview"
-            className={`relative rounded-3xl p-6 sm:p-10 border shadow-lg transition-all overflow-hidden flex flex-col justify-between min-h-[460px] ${bgVisual.backgroundClass}`}
+            className={`neo-keep relative rounded-3xl p-6 sm:p-10 border shadow-lg transition-all overflow-hidden flex flex-col justify-between min-h-[340px] sm:min-h-[400px] scroll-mt-24 ${bgVisual.backgroundClass}`}
             style={{
               backgroundImage: bgVisual.backgroundImage,
               borderColor: darkMode ? themeConfig.borderDark : themeConfig.borderLight,
@@ -621,7 +639,7 @@ export const QuoteStudio: React.FC<QuoteStudioProps> = ({
               </div>
 
               {/* Decorative quotation mark glyph */}
-              <span className="font-editorial italic text-3xl opacity-20 text-stone-800 dark:text-stone-200">
+              <span className="font-editorial italic text-2xl opacity-20 text-stone-800 dark:text-stone-200">
                 “
               </span>
             </div>
@@ -630,14 +648,15 @@ export const QuoteStudio: React.FC<QuoteStudioProps> = ({
             <div className="relative z-10 my-8">
               <textarea
                 aria-label="Quote text"
+                readOnly={studioTab !== 'write'}
                 value={currentQuote.text}
                 onChange={(e) => onChangeQuote({ ...currentQuote, text: e.target.value })}
                 rows={4}
-                className={`w-full bg-transparent border-none focus:outline-hidden resize-none text-xl sm:text-2xl md:text-3xl leading-relaxed text-center ${fontStyle.styleClass} ${
+                className={`w-full bg-transparent border-none focus:outline-hidden resize-none text-lg sm:text-xl   leading-relaxed text-center ${fontStyle.styleClass} ${
                   darkMode ? 'text-stone-100 placeholder-stone-600' : 'text-stone-900 placeholder-stone-400'
                 }`}
                 style={{
-                  letterSpacing: currentQuote.fontFamily === 'mono' ? '-0.02em' : 'normal',
+                  letterSpacing: 0,
                 }}
                 placeholder="Type your authentic words here or tap 'Inspire Me with Scriber AI'..."
               />
@@ -647,6 +666,7 @@ export const QuoteStudio: React.FC<QuoteStudioProps> = ({
                 <span className="text-stone-400 text-sm">—</span>
                 <input
                   aria-label="Quote author"
+                  readOnly={studioTab !== 'write'}
                   type="text"
                   value={currentQuote.authorName}
                   onChange={(e) => onChangeQuote({ ...currentQuote, authorName: e.target.value })}
@@ -686,22 +706,15 @@ export const QuoteStudio: React.FC<QuoteStudioProps> = ({
           </div>
 
           {/* Social Media Share Bar & Action Deck */}
-          <div 
+          {studioTab === 'share' && <div
             id="quote-sharing-deck"
-            className="rounded-2xl p-4 sm:p-5 border shadow-xs space-y-4"
-            style={{
-              backgroundColor: darkMode ? themeConfig.cardDark : themeConfig.cardLight,
-              borderColor: darkMode ? themeConfig.borderDark : themeConfig.borderLight,
-            }}
+            className="space-y-4"
           >
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <h4 className="text-sm font-bold text-stone-900 dark:text-stone-100">
                   Share & Save This Design
                 </h4>
-                <p className="text-xs text-stone-500 dark:text-stone-400">
-                  Direct share to social media or download high-res typography card
-                </p>
               </div>
 
               {shareFeedback && (
@@ -812,12 +825,12 @@ export const QuoteStudio: React.FC<QuoteStudioProps> = ({
               </button>
             </div>
 
-          </div>
+          </div>}
 
         </div>
 
       </div>
-
+      </div>
     </div>
   );
 };

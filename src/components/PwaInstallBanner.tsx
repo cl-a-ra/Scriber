@@ -58,7 +58,7 @@ export const PwaInstallBanner: React.FC<PwaInstallBannerProps> = ({
       className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-3 pb-1"
     >
       <div 
-        className="rounded-xl p-3 sm:p-4 border flex items-center justify-between gap-3 shadow-xs"
+        className="neo-fill neo-fill-3 rounded-xl p-3 sm:p-4 border flex items-center justify-between gap-3 shadow-xs"
         style={{
           backgroundColor: darkMode ? `${themeConfig.cardDark}` : '#fdf8f0',
           borderColor: darkMode ? themeConfig.borderDark : '#e6d9c6',

@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Camera, Check, ChevronRight, Heart, Bookmark, LogIn, LogOut, Mail, Moon, Palette, Pencil, ShieldCheck, Sun, Type, UserRound, Bell } from 'lucide-react';
+import { Camera, Check, ChevronRight, Heart, Bookmark, LogIn, LogOut, Mail, Moon, Palette, Pencil, Sparkles, ShieldCheck, Sun, Type, UserRound, Bell } from 'lucide-react';
 import type { User } from 'firebase/auth';
 import { BottomSheet } from './BottomSheet';
 import { FONT_CONFIGS, getBackgroundVisual, ThemeConfig } from '../lib/themeStyles';
@@ -19,6 +19,7 @@ interface ProfileTabProps {
   themeConfig: ThemeConfig;
   darkMode: boolean;
   onToggleDarkMode: () => void;
+  onToggleNeoStyle: () => void;
   onOpenThemeSettings: () => void;
   onOpenAffirmationSettings: () => void;
   onNavigate: (tab: SanctuaryTab) => void;
@@ -31,7 +32,7 @@ interface ProfileTabProps {
 
 export const ProfileTab: React.FC<ProfileTabProps> = ({
   user, profile, onProfileSaved, accountError, accountBusy, onSignIn, onSignOut, preferences, themeConfig, darkMode,
-  onToggleDarkMode, onOpenThemeSettings, onOpenAffirmationSettings, onNavigate, savedCount, likedCount, syncLabel, onSync, onImportGuest,
+  onToggleDarkMode, onToggleNeoStyle, onOpenThemeSettings, onOpenAffirmationSettings, onNavigate, savedCount, likedCount, syncLabel, onSync, onImportGuest,
 }: ProfileTabProps) => {
   const [draft, setDraft] = useState(profile);
   const [editError, setEditError] = useState('');
@@ -98,7 +99,7 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
 
   return (
     <div className="max-w-4xl mx-auto space-y-6 animate-fade-in">
-      <div><span className="text-xs font-semibold uppercase tracking-widest" style={{ color: themeConfig.accent }}>Your little corner of Scriber</span><h1 className="font-display text-3xl sm:text-4xl font-bold mt-2">My Profile<span style={{ color: themeConfig.accent }}>.</span></h1></div>
+      <div><span className="text-xs font-semibold uppercase tracking-widest" style={{ color: themeConfig.accent }}>Your little corner of Scriber</span><h1 className="font-display text-xl sm:text-2xl  font-bold mt-2">My Profile<span style={{ color: themeConfig.accent }}>.</span></h1></div>
       <p role="status" aria-live="polite" className="text-sm">{notice}</p>
       <section className="rounded-3xl border overflow-hidden" style={panelStyle} aria-label="Your profile">
         <div className="h-28 sm:h-36 bg-cover bg-center" style={{ backgroundImage: getBackgroundVisual('aurora-bloom', darkMode).backgroundImage }} />
@@ -106,12 +107,12 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
           <div className="flex items-end justify-between gap-3 -mt-12 mb-4">
             <button type="button" onClick={openEditor} aria-label="Change profile picture" className="relative w-24 h-24 sm:w-28 sm:h-28 rounded-3xl border-4 overflow-hidden shrink-0 shadow-md" style={{ borderColor: panelStyle.backgroundColor, backgroundColor: themeConfig.primary }}>
               {photo && !photoFailed ? <img src={photo} alt={`${profile.displayName}'s profile picture`} className="w-full h-full object-cover" onError={() => setPhotoFailed(true)} />
-                : <span className="w-full h-full flex items-center justify-center font-display text-3xl font-bold text-white">{initials}</span>}
+                : <span className="w-full h-full flex items-center justify-center font-display text-xl font-bold text-white">{initials}</span>}
               <span className="absolute bottom-0 inset-x-0 py-1.5 flex justify-center bg-black/35 text-white"><Camera size={16} /></span>
             </button>
             <button type="button" onClick={openEditor} className="inline-flex items-center gap-2 min-h-11 border rounded-full px-4 py-2 text-xs font-semibold" style={{ borderColor: panelStyle.borderColor }}><Pencil size={15} /> Edit profile</button>
           </div>
-          <h2 className="font-display text-2xl font-bold break-words">{profile.displayName}</h2>
+          <h2 className="font-display text-lg font-bold break-words">{profile.displayName}</h2>
           <p className="text-sm mt-2 whitespace-pre-line break-words text-stone-600 dark:text-stone-300">{profile.bio || 'Your words, your dreams, your own way of becoming. Add a bio to make this space yours.'}</p>
           {photoFailed && <p role="alert" className="text-xs mt-2 text-red-700 dark:text-red-300">Your profile picture could not load. Choose a new picture or use your initials.</p>}
           <span className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 mt-4 text-[11px] font-semibold" style={{ backgroundColor: themeConfig.accentBg, color: themeConfig.primary }}><UserRound size={13} />{user ? 'Google account connected' : 'Guest profile'}</span>
@@ -120,23 +121,27 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
       </section>
 
       <div className="grid grid-cols-2 gap-3">
-        <button type="button" onClick={() => onNavigate('favorites')} className="rounded-2xl border p-4 text-left min-h-24" style={panelStyle}><Bookmark size={18} style={{ color: themeConfig.accent }} /><strong className="block text-2xl mt-2">{savedCount}</strong><span className="text-xs text-stone-500 dark:text-stone-300">Saved quotes</span></button>
-        <div className="rounded-2xl border p-4" style={panelStyle}><Heart size={18} className="text-pink-500" /><strong className="block text-2xl mt-2">{likedCount}</strong><span className="text-xs text-stone-500 dark:text-stone-300">Words you loved</span></div>
+        <button type="button" onClick={() => onNavigate('favorites')} className="rounded-2xl border p-4 text-left min-h-24" style={panelStyle}><Bookmark size={18} style={{ color: themeConfig.accent }} /><strong className="block text-xl mt-2">{savedCount}</strong><span className="text-xs text-stone-500 dark:text-stone-300">Saved quotes</span></button>
+        <div className="rounded-2xl border p-4" style={panelStyle}><Heart size={18} className="text-pink-500" /><strong className="block text-xl mt-2">{likedCount}</strong><span className="text-xs text-stone-500 dark:text-stone-300">Words you loved</span></div>
       </div>
 
       <section className="rounded-3xl border p-5 sm:p-6 space-y-4" style={panelStyle}>
         <h2 className="font-display text-xl font-bold flex items-center gap-2"><Palette size={19} /> Make it feel like you</h2>
-        <button type="button" onClick={onOpenThemeSettings} className="w-full flex items-center justify-between gap-3 text-left rounded-2xl border p-4 min-h-16" style={{ borderColor: panelStyle.borderColor }}>
+        <button type="button" onClick={onOpenThemeSettings} className="neo-fill neo-cycle w-full flex items-center justify-between gap-3 text-left rounded-2xl border p-4 min-h-16" style={{ borderColor: panelStyle.borderColor }}>
           <span className="flex items-center gap-3 min-w-0"><span className="w-10 h-10 rounded-xl shrink-0" style={{ background: `linear-gradient(135deg, ${themeConfig.primary}, ${themeConfig.accent})` }} /><span className="min-w-0"><strong className="block text-sm">Colors & themes</strong><span className="block text-xs text-stone-500 dark:text-stone-300">{themeConfig.name}</span></span></span><ChevronRight size={18} className="shrink-0" />
         </button>
-        <button type="button" onClick={onOpenThemeSettings} className="w-full flex items-center justify-between gap-3 text-left rounded-2xl border p-4 min-h-16" style={{ borderColor: panelStyle.borderColor }}>
+        <button type="button" onClick={onOpenThemeSettings} className="neo-fill neo-cycle w-full flex items-center justify-between gap-3 text-left rounded-2xl border p-4 min-h-16" style={{ borderColor: panelStyle.borderColor }}>
           <span className="flex items-center gap-3"><Type size={21} /><span><strong className="block text-sm">Fonts & typography</strong><span className={`block text-sm ${FONT_CONFIGS[preferences.fontChoice].styleClass}`}>{FONT_CONFIGS[preferences.fontChoice].name}</span></span></span><ChevronRight size={18} />
         </button>
-        <button type="button" onClick={onToggleDarkMode} role="switch" aria-checked={darkMode} aria-label="Dark mode" className="w-full flex items-center justify-between gap-3 rounded-2xl border p-4 min-h-16" style={{ borderColor: panelStyle.borderColor }}>
+        <button type="button" onClick={onToggleDarkMode} role="switch" aria-checked={darkMode} aria-label="Dark mode" className="neo-fill neo-cycle w-full flex items-center justify-between gap-3 rounded-2xl border p-4 min-h-16" style={{ borderColor: panelStyle.borderColor }}>
           <span className="flex items-center gap-3 text-sm font-semibold">{darkMode ? <Moon size={20} /> : <Sun size={20} />}Dark mode</span>
           <span className="w-11 h-6 rounded-full p-0.5 flex items-center" style={{ backgroundColor: darkMode ? themeConfig.primary : '#a8a29e' }}><span className={`w-5 h-5 bg-white rounded-full transition-transform ${darkMode ? 'translate-x-5' : ''}`} /></span>
         </button>
-        <button type="button" onClick={onOpenAffirmationSettings} className="w-full flex items-center justify-between gap-3 text-left rounded-2xl border p-4 min-h-16" style={{ borderColor: panelStyle.borderColor }}>
+        <button type="button" onClick={onToggleNeoStyle} role="switch" aria-checked={preferences.neoStyle} aria-label="Neobrutalist style" className="neo-fill neo-cycle w-full flex items-center justify-between gap-3 rounded-2xl border p-4 min-h-16" style={{ borderColor: panelStyle.borderColor }}>
+          <span className="flex items-center gap-3 text-sm font-semibold"><Sparkles size={20} />Neobrutalist style</span>
+          <span className="w-11 h-6 rounded-full p-0.5 flex items-center" style={{ backgroundColor: preferences.neoStyle ? themeConfig.primary : '#a8a29e' }}><span className={`w-5 h-5 bg-white rounded-full transition-transform ${preferences.neoStyle ? 'translate-x-5' : ''}`} /></span>
+        </button>
+        <button type="button" onClick={onOpenAffirmationSettings} className="neo-fill neo-cycle w-full flex items-center justify-between gap-3 text-left rounded-2xl border p-4 min-h-16" style={{ borderColor: panelStyle.borderColor }}>
           <span className="flex items-center gap-3"><Bell size={20} /><span><strong className="block text-sm">Daily inspiration</strong><span className="text-xs text-stone-500 dark:text-stone-300">{preferences.dailyNotificationEnabled ? 'Browser notifications enabled' : 'Explore affirmations & notification settings'}</span></span></span><ChevronRight size={18} className="shrink-0" />
         </button>
       </section>

@@ -127,7 +127,7 @@ export const ManifestationBox: React.FC<ManifestationBoxProps> = ({ themeConfig,
       <section className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
           <span className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-widest mb-3" style={{ color: themeConfig.accent }}><Sprout size={16} /> A little space for your becoming</span>
-          <h1 className="font-display text-3xl sm:text-5xl font-bold">The manifestation box<span style={{ color: themeConfig.accent }}>.</span></h1>
+          <h1 className="font-display text-xl sm:text-2xl  font-bold">The manifestation box<span style={{ color: themeConfig.accent }}>.</span></h1>
           <p className="text-sm mt-3 max-w-xl text-stone-600 dark:text-stone-300">Dream it. Write it. Take one small step. This is your private place to turn possibilities into intentions.</p>
         </div>
         <span className="text-xs rounded-full px-4 py-2 border" style={panelStyle}>{syncLabel}</span>
@@ -182,7 +182,7 @@ export const ManifestationBox: React.FC<ManifestationBoxProps> = ({ themeConfig,
               </label>
               <p className="text-xs text-stone-500 dark:text-stone-300">{activeMethod.hint}</p>
               <label className="block text-xs font-semibold">My manifestation
-                <textarea aria-label="My manifestation" className={`mt-2 w-full resize-y min-h-72 bg-transparent leading-relaxed text-2xl ${FONT_CONFIGS[draft.font].styleClass}`}
+                <textarea aria-label="My manifestation" className={`mt-2 w-full resize-y min-h-72 bg-transparent leading-relaxed text-lg sm:text-xl ${FONT_CONFIGS[draft.font].styleClass}`}
                   value={draft.text} onChange={(event) => updateDraft({ text: event.target.value })} placeholder="I am creating a life where..." maxLength={20000} required />
               </label>
               <div className="flex flex-wrap justify-between gap-2 text-[11px] text-stone-500 dark:text-stone-300">
@@ -223,7 +223,7 @@ export const ManifestationBox: React.FC<ManifestationBoxProps> = ({ themeConfig,
       </div>
       <section className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="font-display text-2xl font-bold">My little universe <span className="text-sm font-body font-normal">({entries.length})</span></h2>
+          <h2 className="font-display text-lg font-bold">My little universe <span className="text-sm font-body font-normal">({entries.length})</span></h2>
           <span className="text-xs text-stone-500 dark:text-stone-300">{entries.filter((entry) => entry.fulfilled).length} intentions celebrated</span>
         </div>
         {entries.length === 0 ? <div className="rounded-3xl border border-dashed p-8 text-center" style={{ borderColor: panelStyle.borderColor }}>

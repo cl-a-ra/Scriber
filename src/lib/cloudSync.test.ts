@@ -212,6 +212,11 @@ test('cloud shapes normalize legacy profiles and reject mismatched or oversized 
   assert.throws(() => validateMutation({ kind: 'saved', id: 'wrong', value: quote }));
   assert.throws(() => validateMutation({ kind: 'draft', value: { ...EMPTY_DRAFT, text: 'x'.repeat(100001) } }));
   assert.throws(() => validateMutation({ kind: 'profile', preferences: { darkMode: 'true' } }));
+  assert.throws(() => validateMutation({ kind: 'profile', preferences: { neoStyle: 'yes' } }));
+  assert.deepEqual(validateMutation({ kind: 'profile', preferences: { neoStyle: false } }), { kind: 'profile', preferences: { neoStyle: false } });
+  assert.equal(profile.preferences.neoStyle, true);
+  const { neoStyle: _omitted, ...oldPrefs } = DEFAULT_PREFERENCES;
+  assert.equal(parseCloudProfile({ uid: 'alice', displayName: 'Clara', preferences: oldPrefs, createdAt: '2026-10-07T09:00:00.000Z' }).preferences.neoStyle, true);
   const reopened = validateMutation({ kind: 'draft', value: {
     ...EMPTY_DRAFT, id: 'opened-entry', createdAt: '2026-10-07T09:00:00.000Z', fulfilled: true,
   } });
@@ -234,6 +239,12 @@ test('guest preferences and bookmarks are never inherited by a different account
     assert.equal(loadLocalPreferences('alice').themeColor, 'ocean-daydream');
     assert.equal(loadLocalPreferences('bob').themeColor, 'lavender-pop');
     assert.equal(loadLocalPreferences().themeColor, 'sunshine-club');
+    assert.equal(loadLocalPreferences('bob').neoStyle, true);
+    saveLocalPreferences({ ...DEFAULT_PREFERENCES, neoStyle: false }, 'carol');
+    assert.equal(loadLocalPreferences('carol').neoStyle, false);
+    const { neoStyle: _old, ...legacy } = DEFAULT_PREFERENCES;
+    cache.setItem(scopedStorageKey('scriber_user_prefs_v1', 'dave'), JSON.stringify(legacy));
+    assert.equal(loadLocalPreferences('dave').neoStyle, true);
     assert.notEqual(scopedStorageKey('scriber_saved_ids_v1', 'guest'), scopedStorageKey('scriber_saved_ids_v1', null));
     cache.setItem('scriber_saved_ids_v1', '{broken');
     assert.throws(() => loadSavedQuoteIds(null, true), /Guest bookmarks could not be restored/);

@@ -54,7 +54,7 @@ export function BottomSheet({ isOpen, onClose, title, themeConfig, darkMode, chi
       <div className="shrink-0 px-5 sm:px-7 pt-3 pb-4 border-b" style={{ borderColor: darkMode ? themeConfig.borderDark : themeConfig.borderLight }}>
         <div aria-hidden="true" className="w-10 h-1 rounded-full bg-stone-300 dark:bg-stone-600 mx-auto mb-4" />
         <div className="flex items-center justify-between gap-3">
-          <h2 className="font-display text-xl sm:text-2xl font-bold">{title}</h2>
+          <h2 className="font-display text-lg sm:text-xl  font-bold">{title}</h2>
           <button type="button" onClick={onClose} aria-label={`Close ${title}`} className="min-w-11 min-h-11 flex items-center justify-center rounded-full bg-stone-100 dark:bg-stone-800">
             <X size={20} />
           </button>

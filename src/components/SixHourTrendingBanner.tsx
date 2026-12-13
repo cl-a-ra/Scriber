@@ -26,7 +26,7 @@ export const SixHourTrendingBanner: React.FC<SixHourTrendingBannerProps> = ({
   const content = (
     <div 
       id="six-hour-trending-banner"
-      className="rounded-2xl p-5 sm:p-6 border transition-all relative overflow-hidden shadow-xs mb-8"
+      className="neo-fill neo-fill-2 rounded-2xl p-5 sm:p-6 border transition-all relative overflow-hidden shadow-xs mb-8"
       style={{
         backgroundColor: darkMode ? themeConfig.cardDark : themeConfig.accentBg,
         borderColor: darkMode ? themeConfig.borderDark : themeConfig.borderLight,
@@ -70,7 +70,7 @@ export const SixHourTrendingBanner: React.FC<SixHourTrendingBannerProps> = ({
             </span>
           </div>
 
-          <h2 className="font-display text-2xl sm:text-3xl font-bold tracking-tight mb-1 text-stone-900 dark:text-stone-100">
+          <h2 className="font-display text-xl sm:text-2xl  font-bold tracking-tight mb-1 text-stone-900 dark:text-stone-100">
             {theme.themeTitle}
           </h2>
           <p className="text-sm text-stone-600 dark:text-stone-400 font-body mb-3">
