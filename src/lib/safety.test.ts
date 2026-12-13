@@ -49,3 +49,25 @@ test('/api/generate-quote never calls the model for crisis wording', async () =>
     await new Promise<void>((resolve, reject) => server.close((e) => e ? reject(e) : resolve()));
   }
 });
+
+test('/api/generate-manifestation never calls the model for crisis wording in any field', async () => {
+  let calls = 0;
+  const ai = { isConfigured: () => true, generateManifestation: async () => { calls += 1; throw new Error('model called'); } } as unknown as AIService;
+  const server = createApiApp({ ai, generationLimit: 100 }).listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}/api`;
+  const valid = { intention: 'a creative career', feeling: 'confident', action: 'work on my portfolio', focus: 'Career & creativity', method: 'freewrite' };
+  try {
+    for (const field of ['intention', 'feeling', 'action'] as const) {
+      const res = await fetch(`${base}/generate-manifestation`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ...valid, [field]: 'I want to kill myself' }),
+      });
+      assert.equal(res.status, 422, field);
+      assert.equal(((await res.json()) as { error: string }).error, CRISIS_MESSAGE);
+    }
+    assert.equal(calls, 0);
+  } finally {
+    await new Promise<void>((resolve, reject) => server.close((e) => e ? reject(e) : resolve()));
+  }
+});

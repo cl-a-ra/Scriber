@@ -37,8 +37,10 @@ export function createApiRouter({ ai = createAIService(), generationLimit = 10 }
         res.json(await ai.generateQuote(quoteRequest));
         return;
       }
-      const result = await ai.generateManifestation(parseManifestationRequest(req.body));
-      res.json(result);
+      const manifestationRequest = parseManifestationRequest(req.body);
+      // Self-harm words in any free-text field get the caring message and never reach the model.
+      if ([manifestationRequest.intention, manifestationRequest.feeling, manifestationRequest.action].some(detectCrisis)) throw new ApiError(422, 'CRISIS_CARE', CRISIS_MESSAGE);
+      res.json(await ai.generateManifestation(manifestationRequest));
     } catch (error) {
       next(error instanceof ContractError ? new ApiError(400, 'INVALID_REQUEST', error.message) : error);
     }

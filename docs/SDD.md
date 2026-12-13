@@ -211,7 +211,7 @@ sequenceDiagram
 ## 9. Known limitations
 
 - The rate limiter is in memory, so on Vercel it is per serverless instance and approximate.
-- The Manifest boxes (intention, feeling, action) have no crisis check; only Studio, the Mood chat and the two free-text API routes do.
+- Crisis screening covers Studio, the Mood chat and every API route that sends free text to the model (`generate-quote`, `generate-manifestation`, `open-quote`). The Manifest writing box itself stays on the device and is not screened.
 - The Mood chat does not follow the neobrutalist style switch; it always uses its own neobrutalist look.
 - Google sign-in works only on domains authorised in Firebase Authentication, so each new hostname needs adding.
 - The crisis detector is a keyword pattern; it can miss unusual phrasing and cannot understand context.
@@ -221,7 +221,7 @@ sequenceDiagram
 ## 10. Future work
 
 - Shared rate limiting (for example a managed key-value store) for multi-instance hosting.
-- Crisis screening on the Manifest text fields and on any new free-text input.
+- Crisis screening on any new free-text input.
 - Let the Mood chat follow the app's style switch.
 - Sync kept mood words and the mood profile through the main sync queue.
 - End-to-end browser tests for the main flows.

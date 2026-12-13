@@ -48,7 +48,7 @@ Implemented in `src/lib/safety.ts` and applied at several layers:
   - `POST /api/generate-quote`: also checks server-side and answers HTTP 422 `CRISIS_CARE` without calling the model.
   - `POST /api/open-quote`: answers `{ "text": CRISIS_MESSAGE }` without calling the model.
   - Mood chat: the built-in writer (`composeWithTone`) returns the care message, and the AI button routes crisis text to it.
-- Not covered: the Manifest text boxes have no crisis check (see SDD, known limitations).
+- The Manifest AI guide is covered on the server: crisis wording in intention, feeling or action returns 422 `CRISIS_CARE` before any model call. The person's own writing box is not sent anywhere and is not screened.
 
 ## 4. Data storage
 
@@ -119,7 +119,7 @@ All routes are mounted under `/api` by `createApiApp()` (`src/server/app.ts`; ro
 | --- | --- | --- | --- | --- | --- |
 | GET | `/api/health` | none | 200 `{ status: "ok", service: "scriber-api", aiConfigured: boolean }` | none | none |
 | POST | `/api/generate-quote` | JSON: `userInput` (1-1000 chars, required), `category` (default `self-worth`), `aestheticStyle` (default `earthy-minimal`), `authorName` (optional, max 100). Unknown fields are rejected. | 200 generated quote: `text`, `authorName`, `category`, `visualStyle`, `fontFamily`, `backgroundStyle`, `accentColor`, `highlightWords`, `vibeBadge`, `stylingNotes` | 400 `INVALID_REQUEST`, 415 `UNSUPPORTED_MEDIA_TYPE`, 422 `CRISIS_CARE` (message is the care text), 429 `RATE_LIMITED` / `AI_QUOTA_EXCEEDED`, 502, 503, 504 (see below) | 10 per 10 min per IP, counter shared with `/api/generate-manifestation` |
-| POST | `/api/generate-manifestation` | JSON: `intention` (max 180), `feeling` (max 180), `action` (max 240), `focus`, `method` (all required; `focus` and `method` from fixed lists) | 200 `{ text, reflectionPrompts: [3 strings] }` | as above, without 422 | shared with `/api/generate-quote` |
+| POST | `/api/generate-manifestation` | JSON: `intention` (max 180), `feeling` (max 180), `action` (max 240), `focus`, `method` (all required; `focus` and `method` from fixed lists) | 200 `{ text, reflectionPrompts: [3 strings] }` | as above, including 422 `CRISIS_CARE` when intention, feeling or action contains crisis wording | shared with `/api/generate-quote` |
 | POST | `/api/open-quote` | JSON: `text` (1-600 chars, required), `mood`, `intent`, `tone` (`softer`, `stronger`, `shorter`, `default`), all optional | 200 `{ text }` (6-60 words). For crisis wording: 200 `{ text: <care message> }` with no model call. | 400, 415, 429 `RATE_LIMITED`, 502, 503, 504 | 10 per 10 min per IP, its own counter |
 | GET | `/api/trending-themes` | none | 200 the current six-hour trending theme | none | none |
 | GET | `/api/affirmation-of-the-day` | none | 200 one affirmation from the bank, chosen by day of the month | none | none |
