@@ -346,8 +346,8 @@ md(r"""
 ## Step 9. What to do next (on your computer, not here)
 
 1. On huggingface.co open your new repo, check the files are there (`onnx/model_quantized.onnx`, `onnx/model_q4.onnx`, `config.json`, `tokenizer.json`, ...). Under **Settings** make it **Public** when you are ready (the app downloads it without a login).
-2. Test it with the project's gate: `MODEL_REPO=<your repo id> DTYPE=q8 PROMPT_STYLE=finetuned npx tsx scripts/eval-local-llm.ts`. It must print **VERDICT: PASS**, and then **you read the outputs**.
-3. Only then follow `docs/own-model-finetune.md` to put the repo id in the app's `LOCAL_MODEL` and switch the feature on.
+2. Read the sample outputs yourself. The in-app runtime and its evaluation script were removed, so there is no automated gate any more: judge the quotes by eye.
+3. The model is not shipped in the app. Keep the repo as a training result; `docs/own-model-finetune.md` explains what was removed.
 
 If the validation loss *rose* in Step 3: train again with `num_train_epochs=2` (edit the Step 3 cell). If the samples were all copies of your quotes: train for fewer epochs. If the 4-bit step failed: use the 8-bit file only.
 """)
